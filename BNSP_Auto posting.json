@@ -1,0 +1,300 @@
+{
+  "name": "BNSP_Auto posting",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "78c48b82-4702-4a32-865f-da19f596a3d6",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// Zona waktu Jakarta\nconst now = DateTime.now().setZone('Asia/Jakarta');\n\nconst postsToSend = [];\n\nfor (const item of items) {\n\n  const row = item.json;\n\n  // Ambil data dari Google Sheets\n  const dateStr = row['Scheduled Date'];\n  const timeStr = row['Scheduled Time'];\n  const content = row['Content'];\n\n  // Cek data wajib\n  if (\n    row.Status === 'Pending' &&\n    dateStr &&\n    timeStr &&\n    content\n  ) {\n\n    // Gabungkan tanggal + waktu\n    const dateTimeString = `${dateStr}T${timeStr}`;\n\n    // Parse waktu Jakarta\n    const scheduledTime = DateTime.fromISO(\n      dateTimeString,\n      { zone: 'Asia/Jakarta' }\n    );\n\n    // Kalau waktunya sudah sesuai\n    if (\n      scheduledTime.isValid &&\n      scheduledTime <= now\n    ) {\n\n      postsToSend.push({\n\n        json: {\n\n          // Pesan Telegram\n          Content: content,\n\n          // Penting untuk update row\n          row_number: row.row_number,\n\n          // Update status nanti\n          Status: 'Sent'\n\n        }\n\n      });\n\n    }\n\n  }\n\n}\n\n// Kalau belum ada jadwal yang cocok\nif (postsToSend.length === 0) {\n\n  return [\n    {\n      json: {\n        Content: 'Belum ada post yang waktunya sesuai'\n      }\n    }\n  ];\n\n}\n\nreturn postsToSend;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        -48
+      ],
+      "id": "03a495c2-d8aa-47c8-a52a-d5a019f807d0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "chatId": "1755669531",
+        "text": "={{ $json.Content }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        592,
+        112
+      ],
+      "id": "ff9356bc-07de-4ab6-9fa2-38c41189ccdc",
+      "name": "Send a text message",
+      "webhookId": "b976ed30-c26f-4944-83cf-08015b3231cd",
+      "credentials": {
+        "telegramApi": {
+          "id": "MtMwg96sqkQgPgPF",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d7b943d7-edf2-4b1e-a2e6-36a3dc9861c0",
+              "name": "row_number",
+              "value": "={{ $('Code in JavaScript').item.json.row_number }}",
+              "type": "number"
+            },
+            {
+              "id": "6451f5e5-6cae-4c8b-997e-fe86599de004",
+              "name": "status",
+              "value": "={{ $('Code in JavaScript').item.json.row_number }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        -48
+      ],
+      "id": "7687e792-9a99-4f02-8c57-b915eb88d2f7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1XBpFHkjZlYF3FMobjMw_GVYnc1flrWLikkv1mFMkBMI",
+          "mode": "list",
+          "cachedResultName": "Auto Posting Scheduler",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1XBpFHkjZlYF3FMobjMw_GVYnc1flrWLikkv1mFMkBMI/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1XBpFHkjZlYF3FMobjMw_GVYnc1flrWLikkv1mFMkBMI/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Published",
+            "ID": "={{ $('Code in JavaScript').item.json.ID }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Content",
+              "displayName": "Content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Scheduled Date",
+              "displayName": "Scheduled Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Scheduled Time",
+              "displayName": "Scheduled Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        80
+      ],
+      "id": "a85bbae7-3730-4918-9b80-03d2bfd2f1e0",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BMrvBT2LAhtaKEG",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1gDFV8X_3Eu1ZHdmqRIhyuidAASxLlM1twOFF8RPeQns",
+          "mode": "list",
+          "cachedResultName": " Auto Posting Scheduler",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1gDFV8X_3Eu1ZHdmqRIhyuidAASxLlM1twOFF8RPeQns/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1gDFV8X_3Eu1ZHdmqRIhyuidAASxLlM1twOFF8RPeQns/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        112
+      ],
+      "id": "6aae4f33-6dc3-4cd9-9676-322dde263110",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BMrvBT2LAhtaKEG",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ebe50b8b-81ad-4501-816c-2588f2d88a6c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e54116802c25d76ad745cfd440c8e221617b74c3da4867317c8b9698df0c24b8"
+  },
+  "id": "1ksBbAtfKFZhwE7E",
+  "tags": []
+}
